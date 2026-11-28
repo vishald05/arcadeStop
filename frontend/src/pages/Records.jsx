@@ -10,20 +10,32 @@ import {
   ShieldAlert
 } from 'lucide-react';
 import { useRecords } from '../hooks/useRecords';
+import { useHistory } from '../hooks/useHistory';
 import { CANONICAL_GAMES } from '../services/recordsService';
 import DashboardHeader from '../components/records/DashboardHeader';
 import PlatformOverview from '../components/records/PlatformOverview';
 import MostPlayedHighlight from '../components/records/MostPlayedHighlight';
 import GameRecordCard from '../components/records/GameRecordCard';
+import RecentActivity from '../components/records/RecentActivity';
 
 export default function Records() {
   const { data, loading, error, refresh } = useRecords();
+  const {
+    data: historyData,
+    loading: historyLoading,
+    error: historyError,
+    isPartiallyLoaded: historyPartiallyLoaded,
+    refresh: refreshHistory,
+    loadMore: loadMoreHistory,
+    loadingMore: historyLoadingMore,
+    gameErrors: historyGameErrors
+  } = useHistory();
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
     try {
-      await refresh();
+      await Promise.allSettled([refresh(), refreshHistory()]);
     } finally {
       setIsRefreshing(false);
     }
@@ -168,6 +180,18 @@ export default function Records() {
             })}
           </div>
         </section>
+
+        {/* Recent Activity Section */}
+        <RecentActivity
+          historyData={historyData}
+          loading={historyLoading}
+          error={historyError}
+          isPartiallyLoaded={historyPartiallyLoaded}
+          onRefresh={refreshHistory}
+          onLoadMore={loadMoreHistory}
+          loadingMore={historyLoadingMore}
+          gameErrors={historyGameErrors}
+        />
 
         {/* Friendly Fresh Player Banner if zero games played */}
         {isFreshPlayer && (

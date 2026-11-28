@@ -56,6 +56,43 @@ export function formatScore(num) {
 }
 
 /**
+ * Format ISO timestamp into localized date & time (e.g. "Nov 26, 10:00 AM").
+ * Returns '--' if null or invalid.
+ */
+export function formatDateTime(dateStr) {
+  if (!dateStr) return '--';
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return '--';
+  return d.toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+}
+
+/**
+ * Format ISO timestamp into relative time (e.g. "Just now", "5m ago", "2h ago", "3d ago").
+ * Returns '--' if null or invalid.
+ */
+export function formatRelativeTime(dateStr, baseNow = new Date()) {
+  if (!dateStr) return '--';
+  const d = new Date(dateStr);
+  const now = new Date(baseNow);
+  const diffSec = Math.floor((now.getTime() - d.getTime()) / 1000);
+  if (isNaN(diffSec)) return '--';
+  if (diffSec < 0) return 'Just now';
+  if (diffSec < 60) return 'Just now';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffDay < 30) return `${diffDay}d ago`;
+  return formatDateTime(dateStr);
+}
+
+/**
  * Game metadata mapping by slug/id.
  */
 export const GAME_METADATA = {

@@ -134,8 +134,10 @@ export function normalizeSession(raw, gameKey) {
 
 /**
  * Sorts sessions newest first by completedAt / createdAt.
+ * Pure sorting: does not mutate the input array.
  */
 export function sortSessionsNewestFirst(sessions) {
+  if (!Array.isArray(sessions)) return [];
   return [...sessions].sort((a, b) => {
     const timeA = parseTimestamp(a.completedAt || a.createdAt);
     const timeB = parseTimestamp(b.completedAt || b.createdAt);
@@ -144,6 +146,93 @@ export function sortSessionsNewestFirst(sessions) {
     }
     return String(b.sessionId || '').localeCompare(String(a.sessionId || ''));
   });
+}
+
+/**
+ * Sorts sessions oldest first by completedAt / createdAt.
+ * Pure sorting: does not mutate the input array.
+ */
+export function sortSessionsOldestFirst(sessions) {
+  if (!Array.isArray(sessions)) return [];
+  return [...sessions].sort((a, b) => {
+    const timeA = parseTimestamp(a.completedAt || a.createdAt);
+    const timeB = parseTimestamp(b.completedAt || b.createdAt);
+    if (timeA !== timeB) {
+      return timeA - timeB;
+    }
+    return String(a.sessionId || '').localeCompare(String(b.sessionId || ''));
+  });
+}
+
+/**
+ * Dispatches sort order (NEWEST or OLDEST) safely.
+ */
+export function sortHistorySessions(sessions, order = 'NEWEST') {
+  if (!Array.isArray(sessions)) return [];
+  if (order === 'OLDEST') {
+    return sortSessionsOldestFirst(sessions);
+  }
+  return sortSessionsNewestFirst(sessions);
+}
+
+/**
+ * Client-side filter for sessions based on game and difficulty.
+ * Pure filtering: returns a new filtered array.
+ */
+export function filterHistorySessions(sessions, { gameKey = 'ALL', difficulty = 'ALL' } = {}) {
+  if (!Array.isArray(sessions)) return [];
+  return sessions.filter(session => {
+    if (!session) return false;
+
+    // 1. Game filter
+    if (gameKey && gameKey !== 'ALL') {
+      if (session.gameKey !== gameKey && session.gameId !== gameKey) {
+        return false;
+      }
+    }
+
+    // 2. Difficulty filter
+    if (difficulty && difficulty !== 'ALL') {
+      if (!session.difficulty || session.difficulty.toUpperCase() !== difficulty.toUpperCase()) {
+        return false;
+      }
+    }
+
+    return true;
+  });
+}
+
+/**
+ * Constructs a summary object describing currently loaded and filtered history.
+ */
+export function buildHistorySummary({ totalLoaded = 0, displayedCount = 0, activeGameKey = 'ALL', activeDifficulty = 'ALL', activeSort = 'NEWEST', games = {} } = {}) {
+  const representedGames = new Set();
+  for (const gameInfo of HISTORY_GAMES) {
+    if (games[gameInfo.key]?.sessions?.length > 0) {
+      representedGames.add(gameInfo.key);
+    }
+  }
+  const gamesRepresentedCount = representedGames.size;
+
+  let filterDesc = 'All Games';
+  if (activeGameKey && activeGameKey !== 'ALL') {
+    const foundGame = HISTORY_GAMES.find(g => g.key === activeGameKey || g.id === activeGameKey);
+    filterDesc = foundGame ? foundGame.name : activeGameKey;
+  }
+  if (activeDifficulty && activeDifficulty !== 'ALL') {
+    const diffFormatted = activeDifficulty.charAt(0).toUpperCase() + activeDifficulty.slice(1).toLowerCase();
+    filterDesc += ` (${diffFormatted})`;
+  }
+
+  const sortDesc = activeSort === 'OLDEST' ? 'Oldest First' : 'Newest First';
+
+  return {
+    totalLoaded,
+    displayedCount,
+    gamesRepresentedCount,
+    filterDesc,
+    sortDesc
+  };
 }
 
 /**
@@ -248,6 +337,7 @@ export function buildHistoryState(games) {
     recentSessions,
     totalSessionsLoaded,
     isPartiallyLoaded: failedCount > 0 && failedCount < HISTORY_GAMES.length,
+    hasError: errors.length > 0,
     status,
     errors
   };
